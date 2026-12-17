@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tempi RX</title>
+<meta name="theme-color" content="#0b6e8a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tempi RX">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: pannello dati a sinistra, lettura strumento a destra; su telefono una colonna. */
+:root{
+  color-scheme:light; --bg:#eef1f4; --panel:#ffffff; --fg:#1b2530; --muted:#5d6b7a; --line:#d3dae1;
+  --accent:#0b6e8a; --accent-fg:#ffffff; --accent-soft:#dcedf2; --warn:#a15c00; --warn-soft:#fbefd9;
+  --font-ui:"IBM Plex Sans",system-ui,sans-serif; --font-num:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12181e; --panel:#1b232b; --fg:#e6ebf0; --muted:#97a5b3; --line:#2f3a45;
+  --accent:#4cc3df; --accent-fg:#06222b; --accent-soft:#17323b; --warn:#f0b35a; --warn-soft:#3a2d17; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12181e; --panel:#1b232b; --fg:#e6ebf0; --muted:#97a5b3; --line:#2f3a45;
+  --accent:#4cc3df; --accent-fg:#06222b; --accent-soft:#17323b; --warn:#f0b35a; --warn-soft:#3a2d17; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:15px;line-height:1.5;
+  padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-size:1.5rem;line-height:1.2;margin:0;font-weight:600;text-wrap:balance}
+.sub{color:var(--muted);margin:4px 0 0;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media (max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px;min-width:0}
+h2{font-size:.75rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 14px;font-weight:600}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field.full{grid-column:1/-1}
+label,.lbl{font-size:.85rem;font-weight:500}
+.unit{color:var(--muted);font-weight:400}
+input[type=number],input[type=date],select{font:inherit;font-family:var(--font-num);font-size:1rem;color:var(--fg);background:var(--bg);
+  border:1px solid var(--line);border-radius:4px;padding:9px 10px;width:100%;min-width:0}
+input:focus-visible,select:focus-visible,button:focus-visible,.seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg label{margin:0;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;text-align:center;padding:9px 6px;font-family:var(--font-num);font-weight:500;background:var(--bg);border-right:1px solid var(--line)}
+.seg label:last-child span{border-right:0}
+.seg input:checked+span{background:var(--accent);color:var(--accent-fg)}
+.hint{font-size:.78rem;color:var(--muted)}
+.read{display:flex;flex-direction:column;gap:14px}
+.big{background:var(--accent-soft);border-radius:4px;padding:16px}
+.big .k{font-size:.75rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.big .v{font-family:var(--font-num);font-size:2.4rem;line-height:1.15;font-weight:600;color:var(--accent);word-break:break-word}
+.big .s{font-family:var(--font-num);color:var(--fg);margin-top:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{border:1px solid var(--line);border-radius:4px;padding:10px 12px;min-width:0}
+.stat .k{font-size:.72rem;color:var(--muted)}
+.stat .v{font-family:var(--font-num);font-size:1.1rem;font-weight:500;word-break:break-word}
+.warn{background:var(--warn-soft);color:var(--warn);border-radius:4px;padding:10px 12px;font-size:.85rem}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-family:var(--font-num);font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--muted);font-weight:500;font-size:.78rem}
+tr.cur td{background:var(--accent-soft)}
+td.cur{font-weight:600;color:var(--accent)}
+.cal{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.cal .field{flex:1 1 160px}
+button{font:inherit;font-weight:500;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:9px 14px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.note{font-size:.8rem;color:var(--muted);max-width:75ch}
+textarea{font:inherit;font-family:var(--font-num);font-size:.95rem;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:9px 10px;width:100%;min-width:0;resize:vertical}
+textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tdisp{font-family:var(--font-num);font-size:3.2rem;line-height:1.1;font-weight:600;color:var(--accent);text-align:center;font-variant-numeric:tabular-nums;padding:6px 0}
+.tdisp.done{color:var(--warn)}
+.tbar{height:8px;background:var(--accent-soft);border-radius:4px;overflow:hidden;margin:6px 0 10px}
+#tfill{height:100%;width:0;background:var(--accent)}
+.tbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.tbtns button{flex:1 1 100px;padding:12px 14px}
+button:disabled{opacity:.45;cursor:default}
+.ok{color:var(--accent)}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Tempi di esposizione</h1>
+    <p class="sub">Radiografia industriale su pellicola. Scegli la sorgente, inserisci i parametri e leggi il tempo di scatto.</p>
+  </header>
+
+  <div class="seg" role="radiogroup" aria-label="Sorgente" style="max-width:420px">
+    <label><input type="radio" name="mode" value="x" checked><span>Raggi X</span></label>
+    <label><input type="radio" name="mode" value="g"><span>Gamma Ir-192</span></label>
+  </div>
+
+  <div class="grid">
+    <section class="panel" id="p-x" aria-labelledby="h-x">
+      <h2 id="h-x">Parametri raggi X</h2>
+      <div class="fields">
+        <div class="field"><label for="kv">Tensione <span class="unit">kV</span></label><input id="kv" type="number" inputmode="decimal" value="200" min="40" max="450" step="1"></div>
+        <div class="field"><label for="ma">Corrente <span class="unit">mA</span></label><input id="ma" type="number" inputmode="decimal" value="5" min="0.5" max="30" step="0.5"></div>
+        <div class="field"><label for="sp">Spessore <span class="unit">mm</span></label><input id="sp" type="number" inputmode="decimal" value="12" min="1" max="100" step="0.5"></div>
+        <div class="field"><label for="ffd">Distanza fuoco-film <span class="unit">mm</span></label><input id="ffd" type="number" inputmode="decimal" value="700" min="200" max="2000" step="10"></div>
+        <div class="field full"><label for="norm">Norma</label>
+          <select id="norm"><option value="none">Nessuna</option><option value="en">EN ISO 17636-1 (kV massimo per spessore)</option></select>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-g" aria-labelledby="h-g" hidden>
+      <h2 id="h-g">Parametri iridio 192</h2>
+      <div class="fields">
+        <div class="field"><label for="act">Attività alla calibrazione</label><input id="act" type="number" inputmode="decimal" value="50" min="0.1" step="0.5"></div>
+        <div class="field"><label for="aun">Unità</label>
+          <select id="aun"><option value="1">Ci</option><option value="0.027027">GBq</option></select></div>
+        <div class="field"><label for="d0">Data di calibrazione</label><input id="d0" type="date"></div>
+        <div class="field"><label for="d1">Data del lavoro</label><input id="d1" type="date"></div>
+        <div class="field"><label for="gsp">Spessore <span class="unit">mm</span></label><input id="gsp" type="number" inputmode="decimal" value="20" min="3" max="100" step="0.5"></div>
+        <div class="field"><label for="sfd">Distanza sorgente-film <span class="unit">mm</span></label><input id="sfd" type="number" inputmode="decimal" value="500" min="50" max="3000" step="10"></div>
+        <div class="field full"><span class="hint">Con la data di calibrazione vuota l'attività resta quella inserita. L'iridio 192 dimezza ogni 73,83 giorni.</span></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-c">
+      <h2 id="h-c">Pellicola e materiale</h2>
+      <div class="fields">
+        <div class="field full"><span class="lbl">Pellicola</span>
+          <div class="seg" role="radiogroup" aria-label="Pellicola">
+            <label><input type="radio" name="film" value="D7" checked><span>D7</span></label>
+            <label><input type="radio" name="film" value="D5"><span>D5</span></label>
+            <label><input type="radio" name="film" value="D4"><span>D4</span></label>
+          </div>
+          <span class="hint">D7 veloce, D5 media, D4 grana fine.</span>
+        </div>
+        <div class="field"><label for="den">Densità richiesta <span class="unit">2 – 4</span></label><input id="den" type="number" inputmode="decimal" value="2.5" min="2" max="4" step="0.1"></div>
+        <div class="field"><label for="mat">Materiale</label>
+          <select id="mat">
+            <option value="1">Acciaio</option>
+            <option value="0.55">Titanio</option>
+            <option value="0.12">Alluminio</option>
+            <option value="1.4">Rame / ottone</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel read" aria-labelledby="h-out" aria-live="polite">
+      <h2 id="h-out">Risultato</h2>
+      <div class="big">
+        <div class="k">Tempo di esposizione</div>
+        <div class="v" id="tempo">—</div>
+        <div class="s" id="tempo2"></div>
+      </div>
+      <div class="two">
+        <div class="stat"><div class="k" id="k1">Esposizione</div><div class="v" id="v1">—</div></div>
+        <div class="stat"><div class="k" id="k2">Fattore di calibrazione</div><div class="v" id="v2">1,00</div></div>
+      </div>
+      <div class="stat" id="limbox" hidden><div class="k">kV massimo consentito per questo spessore</div><div class="v" id="limv">—</div><div class="hint" id="limn"></div></div>
+      <div class="warn" id="warn" hidden></div>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="h-t">
+    <h2 id="h-t">Timer di esposizione</h2>
+    <div class="tdisp" id="tdisp" role="timer" aria-live="off">00:00.0</div>
+    <div class="tbar"><div id="tfill"></div></div>
+    <div class="hint" id="tinfo">Imposta i parametri, poi premi Avvia.</div>
+    <div class="tbtns">
+      <button class="primary" id="tstart" type="button">Avvia</button>
+      <button id="tpause" type="button" disabled>Pausa</button>
+      <button id="treset" type="button">Azzera</button>
+    </div>
+    <p class="note" style="margin:12px 0 0">La durata si fissa quando premi Avvia. Il timer non sostituisce il temporizzatore dell'apparecchio né le procedure di radioprotezione.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Tempi con gli stessi parametri</h2>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Pellicola</th><th>D 2,0</th><th>D 2,5</th><th>D 3,0</th><th>D 3,5</th><th>D 4,0</th></tr></thead>
+        <tbody id="matrix"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" id="p-lim" hidden>
+    <h2>Tabella kV massimi (EN ISO 17636-1)</h2>
+    <p class="note" style="margin:0 0 12px">Valori indicativi per acciaio, ricavati per interpolazione tra i punti. Non sono la figura ufficiale della norma: controlla la curva "tensione massima del tubo / spessore attraversato" della tua copia della norma e modifica i punti qui sotto. Per altri materiali la norma ha curve diverse.</p>
+    <div class="field"><label for="limtab">Spessore (mm) e kV massimo, una coppia per riga</label>
+      <textarea id="limtab" rows="8" spellcheck="false" autocomplete="off"></textarea></div>
+    <div class="cal" style="margin-top:12px"><button id="limreset" type="button">Ripristina valori indicativi</button></div>
+  </section>
+
+  <section class="panel">
+    <h2>Calibrazione sul tuo impianto</h2>
+    <p class="note" style="margin:0 0 12px">Le curve sono un modello generico. Inserisci il tempo che il tuo diagramma di esposizione (o una prova reale) dà per i parametri impostati sopra: il calcolatore scala tutti i risultati su quel punto. La calibrazione vale per la sorgente selezionata.</p>
+    <div class="cal">
+      <div class="field"><label for="known">Tempo noto <span class="unit">secondi</span></label><input id="known" type="number" inputmode="decimal" min="0.1" step="1" placeholder="es. 90"></div>
+      <button class="primary" id="apply" type="button">Calibra</button>
+      <button id="reset" type="button">Azzera</button>
+    </div>
+  </section>
+
+  <p class="note" id="note-x">Raggi X: acciaio, pellicola D7, densità 2,0 e distanza 700 mm come base, con attenuazione esponenziale dello spessore e legge dell'inverso del quadrato.</p>
+  <p class="note" id="note-g" hidden>Iridio 192: acciaio, pellicola D7, densità 2,0 e distanza 500 mm come base, con attenuazione esponenziale dello spessore, decadimento della sorgente e legge dell'inverso del quadrato.</p>
+  <p class="note">Il risultato è un ordine di grandezza. Prima del lavoro verifica con il tuo diagramma di esposizione e con una radiografia di prova, perché tubo, sorgente, filtri, schermi di piombo e sviluppo cambiano il risultato. Il calcolo non sostituisce le distanze di sicurezza e le procedure di radioprotezione.</p>
+</div>
+
+<script>
+(function(){
+  var FILM={D7:1,D5:2.5,D4:4};
+  var HALF=73.83;
+  var scale={x:1,g:1};
+  try{['x','g'].forEach(function(m){var s=parseFloat(localStorage.getItem('rx-scale-'+m));if(s>0)scale[m]=s;});}catch(e){}
+  function $(i){return document.getElementById(i)}
+  function mode(){return document.querySelector('input[name=mode]:checked').value}
+  function film(){return document.querySelector('input[name=film]:checked').value}
+  function fmtNum(n,d){return n.toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d})}
+  function fmtTime(sec){
+    if(!isFinite(sec))return '—';
+    if(sec<60)return fmtNum(sec,sec<10?1:0)+' s';
+    var m=Math.floor(sec/60),r=Math.round(sec-m*60);
+    if(r===60){m++;r=0}
+    return m+' min '+(r<10?'0':'')+r+' s';
+  }
+  function iso(d){var m=d.getMonth()+1,g=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(g<10?'0':'')+g}
+  $('d1').value=iso(new Date());
+
+  // Raggi X: mA·min per spessore equivalente di acciaio
+  function expoX(kv,te,ffd,f,den,sc){
+    var mu=0.17*Math.pow(200/kv,1.5);
+    var E=0.1110*Math.pow(200/kv,2)*Math.exp(mu*te);
+    return E*FILM[f]*((den-0.2)/1.8)*Math.pow(ffd/700,2)*sc;
+  }
+  // Ir-192: Ci·min per spessore equivalente di acciaio
+  function expoG(te,sfd,f,den,sc){
+    var E=4*Math.exp(0.055*(te-20));
+    return E*FILM[f]*((den-0.2)/1.8)*Math.pow(sfd/500,2)*sc;
+  }
+  function params(){
+    var m=mode(),f=film(),den=+$('den').value,mat=+$('mat').value;
+    if(m==='x'){
+      return {m:m,f:f,den:den,mat:mat,kv:+$('kv').value,ma:+$('ma').value,sp:+$('sp').value,dist:+$('ffd').value};
+    }
+    var a0=+$('act').value*(+$('aun').value),days=0;
+    if($('d0').value&&$('d1').value){
+      days=(new Date($('d1').value)-new Date($('d0').value))/86400000;
+    }
+    return {m:m,f:f,den:den,mat:mat,sp:+$('gsp').value,dist:+$('sfd').value,a0:a0,days:days,
+      a:a0*Math.pow(2,-days/HALF)};
+  }
+  function ok(p){
+    var c=p.den>0&&p.sp>0&&p.dist>0;
+    return p.m==='x'?(c&&p.kv>0&&p.ma>0):(c&&p.a0>0&&p.a>0);
+  }
+  // restituisce {sec, E} per film f e densità d con scala sc
+  function calc(p,f,d,sc){
+    var te=p.sp*p.mat;
+    if(p.m==='x'){var E=expoX(p.kv,te,p.dist,f,d,sc);return {E:E,sec:E*60/p.ma};}
+    var Eg=expoG(te,p.dist,f,d,sc);return {E:Eg,sec:Eg*60/p.a};
+  }
+  function update(){
+    var m=mode(),p=params(),w=[];
+    $('p-x').hidden=m!=='x';$('p-g').hidden=m!=='g';
+    $('note-x').hidden=m!=='x';$('note-g').hidden=m!=='g';
+    if(!ok(p)){$('tempo').textContent='—';$('tempo2').textContent='';$('v1').textContent='—';$('matrix').innerHTML='';return}
+    if(p.den<2||p.den>4)w.push('La densità richiesta è fuori dall\u2019intervallo 2 – 4.');
+    if(p.dist<p.sp*3)w.push('La distanza dalla sorgente è molto vicina allo spessore: controlla la nitidezza geometrica.');
+    if(m==='x'){
+      if(p.kv<50||p.kv>400)w.push('La tensione è fuori dall\u2019intervallo tipico dei tubi industriali (50 – 400 kV).');
+      $('k1').textContent='Esposizione';
+    }else{
+      if(p.days<0)w.push('La data del lavoro è precedente alla calibrazione.');
+      if(p.sp*p.mat<8)w.push('Con spessori sottili l\u2019iridio 192 dà poco contrasto: valuta i raggi X o il selenio 75.');
+      $('k1').textContent='Attività attuale';
+    }
+    var r=calc(p,p.f,p.den,scale[m]);
+    $('tempo').textContent=fmtTime(r.sec);
+    $('tempo2').textContent=fmtNum(r.sec,1)+' s totali';
+    if(m==='x'){
+      $('v1').textContent=fmtNum(r.E,2)+' mA·min';
+    }else{
+      var ci=p.a,gbq=p.a/0.027027;
+      $('v1').textContent=fmtNum(ci,1)+' Ci ('+fmtNum(gbq,0)+' GBq)';
+    }
+    $('v2').textContent=fmtNum(scale[m],2);
+    if(r.sec>1800)w.push('Tempo molto lungo: valuta una distanza minore, una pellicola più veloce'+(m==='x'?', più kV o più mA.':' o una sorgente più attiva.'));
+    var wb=$('warn');wb.hidden=!w.length;wb.innerHTML=w.join('<br>');
+    var dens=[2,2.5,3,3.5,4],rows='';
+    ['D7','D5','D4'].forEach(function(f){
+      rows+='<tr'+(f===p.f?' class="cur"':'')+'><td>'+f+'</td>';
+      dens.forEach(function(d){
+        var t=calc(p,f,d,scale[m]).sec;
+        var cur=(f===p.f&&Math.abs(d-p.den)<0.001)?' class="cur"':'';
+        rows+='<td'+cur+'>'+fmtTime(t)+'</td>';
+      });
+      rows+='</tr>';
+    });
+    $('matrix').innerHTML=rows;
+    limitCheck(m,p);
+    lastSec=r.sec;
+    timerIdle();
+  }
+  // ---- Limite kV (EN ISO 17636-1), valori indicativi modificabili ----
+  var LIM_DEFAULT='2 80\n5 110\n10 150\n20 210\n40 300\n60 380\n100 500';
+  try{var st=localStorage.getItem('rx-limtab');$('limtab').value=st||LIM_DEFAULT;var sn=localStorage.getItem('rx-norm');if(sn)$('norm').value=sn;}catch(e){$('limtab').value=LIM_DEFAULT}
+  if(!$('limtab').value)$('limtab').value=LIM_DEFAULT;
+  function parseTab(){
+    var pts=[];
+    $('limtab').value.split(/[\n;]+/).forEach(function(l){
+      var mm=l.replace(/,/g,'.').match(/(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/);
+      if(mm)pts.push([parseFloat(mm[1]),parseFloat(mm[2])]);
+    });
+    pts.sort(function(a,b){return a[0]-b[0]});
+    return pts;
+  }
+  function interp(pts,x){
+    if(x<=pts[0][0])return pts[0][1];
+    for(var i=1;i<pts.length;i++){
+      if(x<=pts[i][0]){var a=pts[i-1],b=pts[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]||1);}
+    }
+    return pts[pts.length-1][1];
+  }
+  function limitCheck(m,p){
+    var en=m==='x'&&$('norm').value==='en';
+    $('limbox').hidden=!en;$('p-lim').hidden=!en;
+    if(!en)return;
+    var pts=parseTab();
+    if(!pts.length){$('limv').textContent='—';$('limn').textContent='Tabella non valida: scrivi righe tipo "10 150".';return}
+    var lim=interp(pts,p.sp),over=p.kv>lim+0.001;
+    $('limv').textContent=fmtNum(lim,0)+' kV';
+    var n=over?'I '+fmtNum(p.kv,0)+' kV impostati superano il limite.':'I '+fmtNum(p.kv,0)+' kV impostati sono nei limiti.';
+    if(p.sp>pts[pts.length-1][0])n+=' Lo spessore è oltre l\u2019ultimo punto della tabella.';
+    if(p.mat!==1)n+=' La tabella vale per acciaio.';
+    $('limn').textContent=n;
+    $('limn').className=over?'hint':'hint ok';
+    if(over){var wb=$('warn');wb.hidden=false;wb.innerHTML+=(wb.innerHTML?'<br>':'')+'Tensione oltre il massimo EN per questo spessore: scendi a '+fmtNum(lim,0)+' kV o meno.';}
+  }
+  $('norm').addEventListener('change',function(){try{localStorage.setItem('rx-norm',$('norm').value)}catch(e){}});
+  $('limtab').addEventListener('input',function(){try{localStorage.setItem('rx-limtab',$('limtab').value)}catch(e){}});
+  $('limreset').addEventListener('click',function(){$('limtab').value=LIM_DEFAULT;try{localStorage.removeItem('rx-limtab')}catch(e){}update();});
+
+  // ---- Timer di esposizione ----
+  var lastSec=0,tState='idle',tTotal=0,tEnd=0,tLeft=0,tInt=null,wake=null,actx=null;
+  function clock(s){
+    var t=Math.max(0,Math.round(s*10)),m=Math.floor(t/600),rest=t%600,sc=Math.floor(rest/10),dc=rest%10;
+    return (m<10?'0':'')+m+':'+(sc<10?'0':'')+sc+'.'+dc;
+  }
+  function setBtns(){
+    $('tstart').disabled=tState==='run'||tState==='pause';
+    $('tpause').disabled=!(tState==='run'||tState==='pause');
+    $('tpause').textContent=tState==='pause'?'Riprendi':'Pausa';
+  }
+  function timerIdle(){
+    if(tState!=='idle')return;
+    $('tdisp').textContent=clock(lastSec);$('tdisp').className='tdisp';
+    $('tfill').style.width='0';
+    $('tinfo').textContent='Tempo di esposizione: '+fmtTime(lastSec)+'. Premi Avvia per far partire il conto alla rovescia.';
+    setBtns();
+  }
+  function getWake(){try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){wake=l}).catch(function(){})}catch(e){}}
+  function dropWake(){try{if(wake){wake.release();wake=null}}catch(e){}}
+  function beep(){
+    try{
+      if(!actx)return;
+      [0,0.35,0.7].forEach(function(dt){
+        var o=actx.createOscillator(),g=actx.createGain();
+        o.frequency.value=880;o.connect(g);g.connect(actx.destination);
+        var t0=actx.currentTime+dt;g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.4,t0+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+0.28);
+        o.start(t0);o.stop(t0+0.3);
+      });
+    }catch(e){}
+    try{if(navigator.vibrate)navigator.vibrate([300,150,300,150,300])}catch(e){}
+  }
+  function tick(){
+    var left=(tEnd-performance.now())/1000;
+    if(left<=0){finish();return}
+    $('tdisp').textContent=clock(left);
+    $('tfill').style.width=(100*(1-left/tTotal)).toFixed(1)+'%';
+  }
+  function finish(){
+    clearInterval(tInt);tInt=null;tState='done';
+    $('tdisp').textContent=clock(0);$('tdisp').className='tdisp done';
+    $('tfill').style.width='100%';
+    $('tinfo').textContent='Esposizione terminata ('+fmtTime(tTotal)+').';
+    dropWake();setBtns();beep();
+  }
+  $('tstart').addEventListener('click',function(){
+    try{var AC=window.AudioContext||window.webkitAudioContext;if(AC&&!actx)actx=new AC();if(actx&&actx.resume)actx.resume();}catch(e){}
+    if(tState==='idle'||tState==='done'){
+      if(!(lastSec>0))return;
+      tTotal=lastSec;tLeft=tTotal;
+    }
+    tEnd=performance.now()+tLeft*1000;tState='run';
+    $('tdisp').className='tdisp';
+    $('tinfo').textContent='In corso: durata fissata a '+fmtTime(tTotal)+'.';
+    clearInterval(tInt);tInt=setInterval(tick,100);tick();getWake();setBtns();
+  });
+  $('tpause').addEventListener('click',function(){
+    if(tState==='run'){
+      tLeft=Math.max(0,(tEnd-performance.now())/1000);clearInterval(tInt);tInt=null;tState='pause';dropWake();
+      $('tinfo').textContent='In pausa: restano '+fmtTime(tLeft)+'.';
+    }else if(tState==='pause'){
+      tEnd=performance.now()+tLeft*1000;tState='run';
+      $('tinfo').textContent='In corso: durata fissata a '+fmtTime(tTotal)+'.';
+      tInt=setInterval(tick,100);tick();getWake();
+    }
+    setBtns();
+  });
+  $('treset').addEventListener('click',function(){
+    clearInterval(tInt);tInt=null;tState='idle';dropWake();timerIdle();
+  });
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&tState==='run'){tick();getWake();}});
+
+  $('apply').addEventListener('click',function(){
+    var m=mode(),p=params(),known=+$('known').value;
+    if(!ok(p)||!(known>0))return;
+    var base=calc(p,p.f,p.den,1).sec;
+    scale[m]=known/base;
+    try{localStorage.setItem('rx-scale-'+m,String(scale[m]))}catch(e){}
+    update();
+  });
+  $('reset').addEventListener('click',function(){
+    var m=mode();scale[m]=1;$('known').value='';
+    try{localStorage.removeItem('rx-scale-'+m)}catch(e){}
+    update();
+  });
+  document.addEventListener('input',update);
+  document.addEventListener('change',update);
+  update();
+})();
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});}
+</script>
+</body>
+</html>
